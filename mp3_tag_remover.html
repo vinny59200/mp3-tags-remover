@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MP3 Tag Remover - Local HTML Tool</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #d1d5db;
+      --accent: #2563eb;
+      --accent-dark: #1d4ed8;
+      --danger: #b91c1c;
+      --ok: #047857;
+      --warning-bg: #fff7ed;
+      --warning-border: #fed7aa;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f172a;
+        --card: #111827;
+        --text: #e5e7eb;
+        --muted: #9ca3af;
+        --border: #374151;
+        --accent: #60a5fa;
+        --accent-dark: #3b82f6;
+        --warning-bg: #1f1710;
+        --warning-border: #7c2d12;
+      }
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, rgba(37, 99, 235, 0.12), transparent 35%), var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    main {
+      width: min(960px, 100%);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.12);
+      padding: 28px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(2rem, 4vw, 3rem);
+      letter-spacing: -0.04em;
+    }
+
+    .subtitle {
+      margin: 0 0 24px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 20px;
+      padding: 34px;
+      text-align: center;
+      transition: 0.2s ease;
+      background: rgba(127, 127, 127, 0.04);
+    }
+
+    .drop-zone.dragover {
+      border-color: var(--accent);
+      background: rgba(37, 99, 235, 0.08);
+      transform: scale(1.01);
+    }
+
+    .drop-title {
+      font-size: 1.2rem;
+      font-weight: 750;
+      margin-bottom: 10px;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    button, .file-button {
+      appearance: none;
+      border: 0;
+      border-radius: 999px;
+      background: var(--accent);
+      color: white;
+      padding: 12px 18px;
+      font-weight: 750;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-top: 14px;
+      transition: 0.15s ease;
+      text-decoration: none;
+    }
+
+    button:hover, .file-button:hover {
+      background: var(--accent-dark);
+      transform: translateY(-1px);
+    }
+
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    button.secondary:hover {
+      background: rgba(127, 127, 127, 0.08);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .warning {
+      margin-top: 18px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      border: 1px solid var(--warning-border);
+      background: var(--warning-bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .results {
+      margin-top: 24px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .result {
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .result-header {
+      display: flex;
+      gap: 10px;
+      justify-content: space-between;
+      align-items: start;
+      flex-wrap: wrap;
+    }
+
+    .filename {
+      font-weight: 750;
+      overflow-wrap: anywhere;
+    }
+
+    .status {
+      font-size: 0.92rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .ok { color: var(--ok); font-weight: 700; }
+    .error { color: var(--danger); font-weight: 700; }
+
+    .download-link {
+      color: var(--accent);
+      font-weight: 750;
+      text-decoration: none;
+    }
+
+    .download-link:hover {
+      text-decoration: underline;
+    }
+
+    .small {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-top: 16px;
+      line-height: 1.5;
+    }
+
+    code {
+      background: rgba(127,127,127,0.12);
+      padding: 2px 6px;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>MP3 Tag Remover</h1>
+    <p class="subtitle">
+      Local browser tool. It removes common MP3 metadata blocks such as <strong>ID3v2</strong> at the beginning of the file
+      and <strong>ID3v1</strong> / <strong>APEv2</strong> tags at the end. Your files stay on your computer.
+    </p>
+
+    <section id="dropZone" class="drop-zone">
+      <div class="drop-title">Drop MP3 files here</div>
+      <div>or choose one or multiple files from your computer.</div>
+      <label class="file-button" for="fileInput">Choose MP3 files</label>
+      <input id="fileInput" type="file" accept="audio/mpeg,.mp3" multiple />
+    </section>
+
+    <div class="actions">
+      <button id="clearBtn" class="secondary" type="button">Clear list</button>
+    </div>
+
+    <div class="warning">
+      <strong>Important:</strong> this creates a cleaned copy and does not overwrite your original file.
+      Keep a backup, especially if you need the title, artist, album, artwork, or other metadata later.
+    </div>
+
+    <section id="results" class="results" aria-live="polite"></section>
+
+    <p class="small">
+      Output files are named like <code>your-file-no-tags.mp3</code>. This tool does not re-encode audio; it only removes supported metadata blocks.
+    </p>
+  </main>
+
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const dropZone = document.getElementById('dropZone');
+    const results = document.getElementById('results');
+    const clearBtn = document.getElementById('clearBtn');
+
+    function formatBytes(bytes) {
+      if (bytes === 0) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      const power = Math.floor(Math.log(bytes) / Math.log(1024));
+      const value = bytes / Math.pow(1024, power);
+      return `${value.toFixed(value >= 10 || power === 0 ? 0 : 1)} ${units[power]}`;
+    }
+
+    function synchsafeToInt(bytes, offset) {
+      return ((bytes[offset] & 0x7f) << 21) |
+             ((bytes[offset + 1] & 0x7f) << 14) |
+             ((bytes[offset + 2] & 0x7f) << 7) |
+             (bytes[offset + 3] & 0x7f);
+    }
+
+    function readUint32LE(bytes, offset) {
+      return (bytes[offset]) |
+             (bytes[offset + 1] << 8) |
+             (bytes[offset + 2] << 16) |
+             (bytes[offset + 3] << 24);
+    }
+
+    function asciiAt(bytes, offset, text) {
+      if (offset < 0 || offset + text.length > bytes.length) return false;
+      for (let i = 0; i < text.length; i++) {
+        if (bytes[offset + i] !== text.charCodeAt(i)) return false;
+      }
+      return true;
+    }
+
+    function removeTags(buffer) {
+      const bytes = new Uint8Array(buffer);
+      let start = 0;
+      let end = bytes.length;
+      const removed = [];
+
+      // ID3v2 tag at the beginning: header is 10 bytes. Size is synchsafe and excludes the header.
+      if (bytes.length >= 10 && asciiAt(bytes, 0, 'ID3')) {
+        const major = bytes[3];
+        const flags = bytes[5];
+        let tagSize = synchsafeToInt(bytes, 6) + 10;
+
+        // Footer flag in ID3v2.4 means there are 10 extra bytes after the tag.
+        if (major === 4 && (flags & 0x10)) {
+          tagSize += 10;
+        }
+
+        if (tagSize > 0 && tagSize <= bytes.length) {
+          start = tagSize;
+          removed.push(`ID3v2 tag at start (${formatBytes(tagSize)})`);
+        }
+      }
+
+      // ID3v1 tag at the end: exactly 128 bytes and starts with TAG.
+      if (end - start >= 128 && asciiAt(bytes, end - 128, 'TAG')) {
+        end -= 128;
+        removed.push('ID3v1 tag at end (128 B)');
+      }
+
+      // APEv2 tag at the end: footer starts with APETAGEX and includes total tag size.
+      // Sometimes this appears after or before ID3v1, so check after trimming ID3v1 too.
+      if (end - start >= 32 && asciiAt(bytes, end - 32, 'APETAGEX')) {
+        const size = readUint32LE(bytes, end - 32 + 12);
+        if (size >= 32 && size <= end - start) {
+          end -= size;
+          removed.push(`APEv2 tag at end (${formatBytes(size)})`);
+        }
+      }
+
+      // Lyrics3 v2 tag often ends with LYRICS200 and has a 6-byte ASCII size before it.
+      if (end - start >= 15 && asciiAt(bytes, end - 9, 'LYRICS200')) {
+        const sizeText = String.fromCharCode(...bytes.slice(end - 15, end - 9));
+        const size = Number.parseInt(sizeText, 10);
+        if (Number.isFinite(size) && size > 0 && size + 15 <= end - start) {
+          end -= (size + 15);
+          removed.push(`Lyrics3v2 tag at end (${formatBytes(size + 15)})`);
+        }
+      }
+
+      if (start >= end) {
+        throw new Error('The cleaned file would be empty. The file may not be a valid MP3.');
+      }
+
+      const cleaned = bytes.slice(start, end);
+      return { cleaned, removed, originalSize: bytes.length, cleanedSize: cleaned.length };
+    }
+
+    function outputName(name) {
+      return name.replace(/\.mp3$/i, '') + '-no-tags.mp3';
+    }
+
+    function createResultCard(file) {
+      const card = document.createElement('article');
+      card.className = 'result';
+      card.innerHTML = `
+        <div class="result-header">
+          <div>
+            <div class="filename"></div>
+            <div class="status">Reading file...</div>
+          </div>
+        </div>
+      `;
+      card.querySelector('.filename').textContent = file.name;
+      results.prepend(card);
+      return card;
+    }
+
+    async function processFile(file) {
+      const card = createResultCard(file);
+      const status = card.querySelector('.status');
+
+      try {
+        const buffer = await file.arrayBuffer();
+        const { cleaned, removed, originalSize, cleanedSize } = removeTags(buffer);
+        const blob = new Blob([cleaned], { type: 'audio/mpeg' });
+        const url = URL.createObjectURL(blob);
+        const name = outputName(file.name);
+        const saved = originalSize - cleanedSize;
+
+        const link = document.createElement('a');
+        link.className = 'download-link';
+        link.href = url;
+        link.download = name;
+        link.textContent = `Download ${name}`;
+
+        status.innerHTML = `
+          <span class="ok">Ready.</span><br>
+          Removed: ${removed.length ? removed.join(', ') : 'no supported metadata tags detected'}<br>
+          Original: ${formatBytes(originalSize)} · Cleaned: ${formatBytes(cleanedSize)} · Difference: ${formatBytes(saved)}
+        `;
+        card.appendChild(link);
+      } catch (error) {
+        status.innerHTML = `<span class="error">Error:</span> ${error.message}`;
+      }
+    }
+
+    function handleFiles(files) {
+      [...files]
+        .filter(file => file.name.toLowerCase().endsWith('.mp3') || file.type === 'audio/mpeg')
+        .forEach(processFile);
+    }
+
+    fileInput.addEventListener('change', event => {
+      handleFiles(event.target.files);
+      fileInput.value = '';
+    });
+
+    ['dragenter', 'dragover'].forEach(eventName => {
+      dropZone.addEventListener(eventName, event => {
+        event.preventDefault();
+        dropZone.classList.add('dragover');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+      dropZone.addEventListener(eventName, event => {
+        event.preventDefault();
+        dropZone.classList.remove('dragover');
+      });
+    });
+
+    dropZone.addEventListener('drop', event => {
+      handleFiles(event.dataTransfer.files);
+    });
+
+    clearBtn.addEventListener('click', () => {
+      results.innerHTML = '';
+    });
+  </script>
+</body>
+</html>
